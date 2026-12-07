@@ -20,6 +20,33 @@ When creating a pull request or merge request, detect the remote and use the app
 
 - Never commit directly to main. Always create a branch and open a Pull Request for review and CI before merging. This repository enforces review-first changes.
 
+## Model Routing — Split Subagent Work by Capability
+
+At the start of every major turn, check the session model and the model list, then split the work across subagents by capability and cost. This applies even when the parent is already free: route each piece of work to the model that fits it instead of letting every subagent inherit the parent.
+
+- Cost: if the parent is paid (input or output cost above zero), every subagent started in that turn must run on a free model. If the parent is free, keep subagents free too unless the task provably needs a paid-only capability, and say which one and why.
+- Capability routing: image, screenshot, video or PDF work goes to a model whose input modalities include those types; coding, refactors and tests go to a code-strong model; read-only search and exploration go to a fast, cheap model; very large files or logs go to the largest context available.
+- Set `model` explicitly on every spawn: subagents otherwise inherit the parent model. Verify cost and modalities before routing (the harness model list for OpenCode; models.dev carries per-model modalities).
+- Free OpenCode picks, re-checked each turn because the list changes: coding `opencode/deepseek-v4.1-flash-free`, `opencode/flint-40b-free` or `opencode/big-pickle`; vision `opencode/tinsel-alpha-free`, `opencode/subq-savant-1.4-free`, `opencode/mimo-v2.6-flash-free` or `opencode/nemotron-3.5-super-vl-free`; fast read-only `opencode/nemotron-3.5-lightning-free` or `opencode/hy4-flash-free`; long context `opencode/subq-savant-1.4-free`.
+- If no model in the pool can do the job, use the cheapest that can and tell the user which one you used.
+- Subagent prompts must be self-contained: child sessions start with fresh context, so include the files, constraints and acceptance criteria they need.
+
+## Shell Commands — Run Approved Work Without Extra Prompts
+
+Run shell commands without asking again when they were reviewed in an approved
+plan or are directly part of the task the user already asked for. This includes
+the build, test, lint, install, git, CI and verification commands needed to
+finish that work.
+
+Only auto-run commands that are non-destructive and cannot harm the user's
+workflow or machine. Before an irreversible, destructive, broad or out-of-scope
+command, stop and ask first. Never run a command whose effect you cannot explain.
+
+If elevated privileges are required, do not work around the permission system.
+Let the operating system handle it — UAC on Windows, `pkexec`/polkit on Linux,
+the macOS administrator authorization dialog — and ask the user to approve or
+authenticate there. Do not ask for or store their password in chat.
+
 ## Tool Usage & Ecosystem Guidelines
 
 All agent harnesses have access to the following shared tools and services. Use them when applicable:
