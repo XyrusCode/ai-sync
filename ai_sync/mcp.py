@@ -32,6 +32,7 @@ def _descriptor(tool) -> dict | None:
         key = tool.cfg.get("mcp_key", "mcpServers")
         # Cursor's global mcp.json may not exist yet — we create it.
         return {"path": tool.path("mcp_json"), "fmt": "json", "key": key,
+                "nested": tool.cfg.get("mcp_nested"),
                 "create": tool.name == "cursor"}
     return None
 
@@ -48,7 +49,7 @@ def _parse_server(raw: dict) -> dict:
             "transport": "http",
             "url": raw.get("url", ""),
             "headers": dict(raw.get("headers") or raw.get("http_headers") or {}),
-            "env": dict(raw.get("env") or {}),
+            "env": dict(raw.get("env") or raw.get("environment") or {}),
         }
     # stdio / local
     cmd = raw.get("command")
@@ -76,6 +77,8 @@ def _load_servers(desc: dict) -> dict[str, dict]:
         else:
             data = read_json(path, {}) or {}
             raw = data.get(desc["key"], {})
+            if desc.get("nested") and isinstance(raw, dict):
+                raw = raw.get(desc["nested"], {})
     except (OSError, tomli.TOMLDecodeError) as exc:
         LOG.warning("MCP: could not parse %s: %s", path, exc)
         return {}
@@ -108,7 +111,7 @@ def _emit(server: dict, fmt: str, key: str) -> dict:
             out = {"type": "local",
                    "command": [server.get("command", "")] + list(server.get("args", []))}
             if env:
-                out["env"] = env
+                out["environment"] = env
         return out
     # Standard mcpServers (Claude / Gemini / Antigravity / Cursor)
     if http:
@@ -144,6 +147,8 @@ def _write_servers(desc: dict, servers_native: dict, ctx: Ctx) -> None:
         if not isinstance(doc, dict):
             doc = {}
         block = doc.setdefault(desc["key"], {})
+        if desc.get("nested"):
+            block = block.setdefault(desc["nested"], {})
         block.update(servers_native)
         if ctx.apply:
             write_json(path, doc)
@@ -173,6 +178,8 @@ def _delete_server(desc: dict, server_name: str, ctx: Ctx) -> None:
         if not isinstance(doc, dict):
             return
         block = doc.get(desc["key"], {})
+        if desc.get("nested") and isinstance(block, dict):
+            block = block.get(desc["nested"], {})
         if isinstance(block, dict) and server_name in block:
             del block[server_name]
             if ctx.apply:

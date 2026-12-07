@@ -80,6 +80,27 @@
         "opencode"
       ],
       "notes": "Official Shopify Dev MCP server for developer docs, GraphQL API schemas, and Liquid"
+    },
+    {
+      "name": "mobile-mcp",
+      "type": "stdio",
+      "command": "npx",
+      "args": [
+        "-y",
+        "@mobilenext/mobile-mcp@latest"
+      ],
+      "env": {
+        "MOBILEMCP_DISABLE_TELEMETRY": "1"
+      },
+      "tools": [
+        "claude",
+        "codex",
+        "gemini",
+        "kiro",
+        "cursor",
+        "opencode"
+      ],
+      "notes": "Mobile device control for iOS/Android (real devices, emulators, simulators) via accessibility tree + screenshots"
     }
   ]
 }
