@@ -43,3 +43,6 @@ dist/
 graphify-out/
 .skills-list.txt
 *.exe
+
+# Per-session conversation logs (user data — never public)
+conversation-history/
