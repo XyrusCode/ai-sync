@@ -13,6 +13,7 @@ This document is the canonical index of the skills that live in this repository.
   - [`conversation-history`](conversation-history/SKILL.md) — Decision logging and cross-agent context reduction.
   - [`mobile-device-control`](mobile-device-control/SKILL.md) — Android/iOS device control through the `mobile-mcp` server.
   - [`job-search-and-apply`](job-search-and-apply/SKILL.md) — Job-board search and tailored application drafting workflow.
+  - [`xyrus-runes`](xyrus-runes/SKILL.md) — Rune app UI: replacing Rune's default look with an explicit design-token and component system.
 - **External & Vendor Skills**: **Never commit external skill trees directly into this repository.** External skills have their own upstream repositories; vendoring them here breaks their update paths (`skills update`, git tracking, or npm releases). Manage and install them globally or per-project with the `skills` CLI. Vendor skills that were previously committed here are logged in [`REMOVED-SKILLS.md`](REMOVED-SKILLS.md).
 
 ---
