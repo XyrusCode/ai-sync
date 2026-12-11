@@ -1,6 +1,6 @@
 ---
 name: xyrus-dev-rules
-description: Cross-language engineering rulebook for all coding work (PHP, TypeScript, Rust, Go, Kotlin). Invoke as `xyrus-dev-rules [-php] [-ts] [-rust] [-go] [-kotlin]` for a scoped review, fix, test or build pass. Covers module structure, naming, type contracts, database access and tenancy, validation, error handling, auth and audit, async work, duplication, frontend data fetching, testing, CI enforcement, git/PR hygiene, secrets, performance, compatibility and comments. Load before writing, reviewing, refactoring or testing code in any repository.
+description: Cross-language engineering rulebook for all coding work (PHP, TypeScript, Rust, Go, Kotlin, Python). Invoke as `xyrus-dev-rules [-php] [-ts] [-rust] [-go] [-kotlin] [-python]` for a scoped review, fix, test or build pass. Covers module structure, naming, type contracts, database access and tenancy, validation, error handling, auth and audit, async work, duplication, frontend data fetching, testing, CI enforcement, git/PR hygiene, secrets, performance, compatibility and comments. Load before writing, reviewing, refactoring or testing code in any repository.
 ---
 
 # Engineering Rulebook
@@ -9,9 +9,9 @@ Rules for agents doing coding work. Stack-specific product choices are deliberat
 
 ## Invocation
 
-Use it as `xyrus-dev-rules [-php] [-ts] [-rust] [-go] [-kotlin] [review|fix|test|build]`.
+Use it as `xyrus-dev-rules [-php] [-ts] [-rust] [-go] [-kotlin] [-python] [review|fix|test|build]`.
 
-- **Language flags** select the language section(s) to apply on top of the cross-cutting rules: `-php`, `-ts`, `-rust`, `-go`, `-kotlin`. Combine them (`-ts -php`). With no flag, apply the cross-cutting rules and consult a language section only when the code is in that language.
+- **Language flags** select the language section(s) to apply on top of the cross-cutting rules: `-php`, `-ts`, `-rust`, `-go`, `-kotlin`, `-python`. Combine them (`-ts -php`). With no flag, apply the cross-cutting rules and consult a language section only when the code is in that language.
 - **Mode** is the verb in the request. `review` is a read-only audit that reports findings by rule ID. `fix` applies corrections for the findings and re-runs the checks. `test` writes or repairs tests. `build` implements the change. Default when unspecified: review, then ask before editing.
 - **Report findings with their rule IDs** (e.g. `GO1`, `D3`, `Q4`) so the user can point at one.
 
@@ -21,6 +21,7 @@ Examples:
 use xyrus-dev-rules -go to review and make fixes
 use xyrus-dev-rules -ts -php to review this PR
 use xyrus-dev-rules -rust -kotlin to check my changes
+use xyrus-dev-rules -python to review this script
 ```
 
 
@@ -44,7 +45,7 @@ use xyrus-dev-rules -rust -kotlin to check my changes
 
 ## 2. Structure
 
-**S1. One feature, one module.** Routes, controller, service, DTOs, models, enums, policies and tests live together under the feature. No layer-first dumping grounds.
+**S1. One feature, one module.** Routes, controller, service, DTOs, models, enums, policies and tests live together under the feature, unless another module consumes it; then it moves to the shared layer and keeps exactly one home. No layer-first dumping grounds.
 
 **S2. Respect the layer contract.** Route declares path, auth, middleware and contract. Controller validates, calls the service and shapes the response. Service owns domain logic and data access. Serializer owns the wire shape. No layer reaches around another.
 
@@ -54,13 +55,17 @@ use xyrus-dev-rules -rust -kotlin to check my changes
 
 **S5. Modules never import each other's internals.** They talk through a contract bound by the provider. Every allowed edge is ledgered and reviewed.
 
-**S6. Narrow imports, aliases, no barrels.** Import the specific module. Use the path alias; relative imports only within the same folder. Small files with one reason to change. Every source file gets a co-located test companion.
+**S6. Narrow imports, aliases, no barrels.** Import the specific module. Use the path alias; relative imports only within the same folder. Small files with one reason to change. Every source file gets a test companion in the place the repo already puts tests (Q9).
+
+**S7. Colocation ladder.** Code starts beside its feature. Promote it to a shared layer on the second consumer, not in anticipation. Generated contracts, cross-cutting infrastructure and the single database schema are the only things centralized up front. A promoted item keeps exactly one home; never leave a copy behind.
+
+**S8. One data-access home.** Runtime data access lives in one place per layer: services on the backend, one query module per domain on the frontend. Transport never talks to the database or the HTTP client directly, and every cache key comes from its factory. A deviation is recorded in a ledger, not inherited silently.
 
 ## 3. Naming
 
 **N1. Names say what they answer.** `isRegisteredForDiscounts`, not `discount()`. Suffixes are contracts: `Query`, `Mutation`, `Dto`, `Request`, `Resource`, `Guard`, `Filter`, `Service`.
 
-**N2. Follow the language's file convention exactly.** PSR-4 namespaces, kebab-case TS modules, dot-separated module files (`users.routes.ts`), PascalCase components; Rust `snake_case` modules and `UpperCamelCase` types; short lowercase Go packages; Kotlin `PascalCase` files and `lowerCamelCase` functions. Tests follow the local `*.spec` / `__tests__` convention.
+**N2. Follow the language's file convention exactly.** PSR-4 namespaces, kebab-case TS modules, dot-separated module files (`users.routes.ts`), PascalCase components; Rust `snake_case` modules and `UpperCamelCase` types; short lowercase Go packages; Kotlin `PascalCase` files and `lowerCamelCase` functions; Python `snake_case` modules and `CapWords` classes. Tests follow the local `*.spec` / `__tests__` convention.
 
 **N3. URIs are kebab-case plural nouns.** The HTTP verb is the verb. Filters go in the query string or a sub-resource, never an invented path segment. Singletons stay singular.
 
@@ -68,7 +73,7 @@ use xyrus-dev-rules -rust -kotlin to check my changes
 
 ## 4. Types & Contracts
 
-**T1. Strict types, no escape hatches.** No implicit any and no untyped inputs. The escape hatch is language-specific and equally banned: `any` in TypeScript, ignored errors in Go, `unwrap`/panic on fallible Rust paths, `!!` and platform types in Kotlin. Every lint disable names the specific constraint it works around.
+**T1. Strict types, no escape hatches.** No implicit any and no untyped inputs. The escape hatch is language-specific and equally banned: `any` in TypeScript, `Any` and unjustified `# type: ignore` in Python, ignored errors in Go, `unwrap`/panic on fallible Rust paths, `!!` and platform types in Kotlin. Every lint disable names the specific constraint it works around.
 
 **T2. Canonical unions beat `string`.** Import the generated enum or union so a typo fails at compile time instead of as a 422 in production.
 
@@ -156,7 +161,7 @@ use xyrus-dev-rules -rust -kotlin to check my changes
 
 ## 10. Reuse & Duplication
 
-**R1. Rule of two.** Duplicate once; extract on the second real caller. No speculative abstraction, no unrequested configurability.
+**R1. Extract knowledge early, similarity late.** When the duplication is the same knowledge (a fact, rule or format that must not drift), extract it immediately. When it is mere similarity, wait for the third occurrence for the same reason: duplication is cheaper than the wrong abstraction.
 
 **R2. Search before you write.** Existing helper, component, config package or pattern first; extend it if it is close rather than starting a parallel one.
 
@@ -165,6 +170,8 @@ use xyrus-dev-rules -rust -kotlin to check my changes
 **R4. Exceptions live in ledgers, never in new code.** A ledger entry needs a reason and a named owner, and the list may only shrink.
 
 **R5. Prefer deletion.** The smallest diff that solves the problem. Don't fork a file to change one line. Don't delete staged scaffolding that a test references unless the owner confirms it is dead.
+
+**R6. Extend the primitive, don't fork it.** Parameterize (presence/options), compose (schema algebra, field-group builders), or bind a contract with a default implementation. Inheritance only when the base owns the invariant. A fork is a last resort that needs a ledger entry.
 
 ## 11. Frontend
 
@@ -188,7 +195,7 @@ use xyrus-dev-rules -rust -kotlin to check my changes
 
 **Q3. Assertions are exact and anchored.** Exact strings for contracts, every preset for factory-style validators, structural shape for configs. Every negative-only test gets at least one positive assertion, or it passes on a blank screen.
 
-**Q4. Database tests declare isolation.** Never the shared base database, never two isolation mechanisms in one chain. The mechanism is per stack: isolation traits in PHP, `#[sqlx::test]` or testcontainers in Rust, per-test transactions and `t.Cleanup` in Go, Testcontainers with a rolled-back transaction in Kotlin. Seed once per class or module, factories otherwise.
+**Q4. Database tests declare isolation.** Never the shared base database, never two isolation mechanisms in one chain. The mechanism is per stack: isolation traits in PHP, `#[sqlx::test]` or testcontainers in Rust, per-test transactions and `t.Cleanup` in Go, Testcontainers with a rolled-back transaction in Kotlin, pytest with a rolled-back transaction in Python. Seed once per class or module, factories otherwise.
 
 **Q5. Run what you changed, background what you didn't.** Changed-file tests locally, the impacted selector when it exists, the full suite in the background only when the change is broad. Pass the no-coverage flag locally when the config demands a driver.
 
@@ -198,9 +205,11 @@ use xyrus-dev-rules -rust -kotlin to check my changes
 
 **Q8. Tests are deterministic and honest.** Fixed clock, explicit fixture status, no network, external services mocked at the boundary, real contracts instead of `stdClass` dodges. Don't write a verification script for what a test already proves.
 
+**Q9. Test placement follows the repo.** Tests are either colocated with their source or mirrored centrally, never both in one repo. A new file gets its companion in the place the repo already uses, enforced by a rule.
+
 ## 13. Enforcement & CI
 
-**C1. Every convention that matters is enforced mechanically.** Lint rule, static-analysis sniff, guard test or CI gate: PHPCS/PHPStan, ESLint/tsc, `clippy`/`rustfmt`, `go vet`/`staticcheck`/`golangci-lint`, `detekt`/`ktlint`. A rule nobody checks erodes.
+**C1. Every convention that matters is enforced mechanically.** Lint rule, static-analysis sniff, guard test or CI gate: PHPCS/PHPStan, ESLint/tsc, `clippy`/`rustfmt`, `go vet`/`staticcheck`/`golangci-lint`, `detekt`/`ktlint`, Ruff and a Python type checker with pytest. A rule nobody checks erodes.
 
 **C2. Hooks run.** Never `--no-verify`; fix the lint, not the gate. Never read a piped lint as passing (the pipe returns the last command's status): redirect and check the exit code.
 
@@ -288,6 +297,12 @@ use xyrus-dev-rules -rust -kotlin to check my changes
 
 **RS12. Workspaces split by domain, not layer.** One crate per bounded responsibility; `main.rs` is wiring only. Shared code moves to a workspace crate on the second real consumer (rule of two).
 
+**RS13. The workspace is the architecture.** Dependencies point inward: domain, application, adapters, composition root. `main` only wires. Split crates only when the boundary earns compiler enforcement; features compile adapters in or out, never remove core code.
+
+**RS14. Production readiness is part of done.** Structured `tracing` spans, golden-signal metrics, health/readiness probes that check dependencies, and graceful shutdown that drains requests and tasks and flushes telemetry.
+
+**RS15. Build and API economics are gates.** Measure with `cargo build --timings` before tuning; use sccache/rust-cache (save only on main), mold/lld, nextest, and `CARGO_INCREMENTAL=0` in CI. Public API is semver-checked with `#[non_exhaustive]`, private fields, `cargo-semver-checks`, `cargo-deny` and `cargo-audit`.
+
 ## 20. Go
 
 **GO1. Errors are values, never ignored.** Handle, return, or explicitly document why not; a discarded error needs a comment. Wrap with context and `%w`; unwrap with `errors.Is`/`errors.As`, never string matching. `panic` is not an error path.
@@ -313,6 +328,12 @@ use xyrus-dev-rules -rust -kotlin to check my changes
 **GO11. Table-driven tests with `t.Run`.** `t.Parallel` where safe, `httptest` for handlers, fakes over generated mocks. `gofmt`, `go vet`, `staticcheck` and `golangci-lint` are gates.
 
 **GO12. Generics only remove real duplication.** No type parameter over a single implementation. Code generation is welcome for repetitive boilerplate when generated files are marked and reproducible.
+
+**GO13. Shutdown is ordered.** Stop accepting, cancel the root context, drain workers with a bounded timeout, flush telemetry, and close resources in reverse creation order.
+
+**GO14. Pool capacity is planned, not defaulted.** One `*sql.DB` per process; always set `MaxOpenConns`, `MaxIdleConns`, `ConnMaxLifetime` below the proxy idle timeout, and `ConnMaxIdleTime`; size against `max_connections / replicas`; every query carries a context deadline.
+
+**GO15. Optimize from profiles only.** CPU/heap/goroutine/mutex/block pprof first, benchmarks with `-benchmem` compared via benchstat, escape analysis to explain allocations. Target bounded, understood allocations, not zero-allocation dogma.
 
 ## 21. Kotlin
 
@@ -341,3 +362,29 @@ use xyrus-dev-rules -rust -kotlin to check my changes
 **KT12. Detekt and ktlint are gates.** No blanket suppression; a suppression names the rule and the reason.
 
 **KT13. Compose state is hoisted.** Composables are stateless and take state down / send events up; lazy lists use stable keys; side effects live in `LaunchedEffect` / `rememberUpdatedState`; no business logic in a composable; every composable is previewable.
+
+## 22. Python
+
+**PY1. Annotate the surface, check it in CI.** Public functions and classes fully typed; mypy or pyright strict on new code; `# type: ignore[code]` only with a reason, never bare.
+
+**PY2. Parse at the edge, trust inside.** Pydantic/TypedDict at ingress (API, config, files); plain frozen dataclasses for trusted domain objects. The transport model never becomes the domain model.
+
+**PY3. Exceptions are a taxonomy, not control flow.** Catch specific exceptions, `raise ... from`, no bare `except`, no silent swallow; a domain hierarchy translated at the edge; resources in `with`.
+
+**PY4. No mutable defaults, frozen values.** `None` sentinel then build inside; `@dataclass(frozen=True, slots=True)` for value objects.
+
+**PY5. One config file.** `pyproject.toml` holds metadata, Ruff (lint + format), the type checker and pytest; a lockfile is committed; no dynamic versions.
+
+**PY6. Package by feature, thin `__init__`.** `src/` layout, absolute imports, no wildcard imports, `if __name__ == "__main__"` guard, scripts separated from importable library code.
+
+**PY7. Async doesn't block.** No blocking IO inside `async`; every external await has a timeout; `gather(return_exceptions=...)` only when intended; every task has an owner.
+
+**PY8. Ruff and pytest are gates.** `ruff check`, `ruff format --check`, the type checker and `pytest --strict-markers` run in CI.
+
+**PY9. Stdlib first, context managers always.** `pathlib` over `os.path`, `contextlib` for resources, generators for streaming, no `eval`/`exec`, `subprocess` with a list and `check=True`.
+
+**PY10. Tests are fixtures plus parametrization.** pytest, `tmp_path`, monkeypatch at the boundary, no network, one behavior per test, the repo's placement convention.
+
+**PY11. Imports are explicit and side-effect free.** No import-time IO or network; configuration loads in `main()` or a factory.
+
+**PY12. A script is still code.** Tooling scripts get a usage docstring, type hints and a real exit code; on the second consumer they move into the package with a test.
